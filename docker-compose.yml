@@ -15,6 +15,24 @@ services:
       timeout: 3s
       retries: 20
 
+  # Ch2 OTel 示範模式（console exporter，只印到 stdout，不送 Prometheus）
+  # 用 `docker compose --profile otel up -d devops-demo-otel` 啟動，看 `docker logs obs-devops-demo-otel`
+  devops-demo-otel:
+    build: .
+    container_name: obs-devops-demo-otel
+    profiles: ["otel"]
+    environment:
+      APP_VERSION: v1.0
+      OTEL_SERVICE_NAME: devops-demo
+    command: >
+      opentelemetry-instrument
+      --traces_exporter console
+      --metrics_exporter console
+      --service_name devops-demo
+      uvicorn app.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8021:8000"
+
   prometheus:
     image: prom/prometheus:v2.53.0
     container_name: obs-prometheus

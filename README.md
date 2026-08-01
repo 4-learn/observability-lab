@@ -14,12 +14,30 @@ docker compose up -d --build
 
 | 服務 | 位址 |
 |------|------|
-| devops-demo | http://localhost:8000 |
+| devops-demo | http://localhost:8020 |
+| devops-demo-otel（Ch2 示範） | http://localhost:8021 |
 | Prometheus | http://localhost:9090 |
 | Loki | http://localhost:3100 |
 | Grafana | http://localhost:3000 （admin / admin） |
 
-> 若 port 8000 被佔用（例如 pentest-lab 還開著），先 `docker compose -f ../pentest-lab/docker-compose.yml down`，或改這個檔的 port mapping。
+> devops-demo 用 8020（pentest-lab 已佔 8000）。若你環境 8000/8020 都空著，可自行改 port mapping。
+
+## OTel 示範模式（Ch2 用）
+
+Ch2 教 OpenTelemetry 自動埋點，用 **console exporter** 把 trace/metric 印到 stdout（先「看得到」，下一章才送 Prometheus）。不影響主 devops-demo：
+
+```bash
+docker compose --profile otel up -d --build
+curl localhost:8021/            # 打幾下製造流量
+curl localhost:8021/health
+docker logs obs-devops-demo-otel   # 看自動埋點印出的 span
+```
+
+看完後停掉：
+
+```bash
+docker compose --profile otel down
+```
 
 ## 結構
 
