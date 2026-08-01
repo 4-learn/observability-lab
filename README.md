@@ -5,6 +5,8 @@
 被觀測對象是 `devops-demo`（DevOps 課的 FastAPI app），這版加了：
 - `/metrics` 端點 → Prometheus 抓
 - application logging → 登入嘗試寫進 log，讓「攻擊指紋」看得見
+  - `demo@example.com` / `secret` 登入成功
+  - 其他帳密一律 401 + 寫 `login failed`
 
 ## 起 Lab
 
@@ -44,9 +46,9 @@ docker compose --profile otel down
 ```
 ├── app/               # devops-demo（加 /metrics + logging）
 ├── Dockerfile
-├── docker-compose.yml # devops-demo + prometheus + loki + promtail + grafana
+├── docker-compose.yml # devops-demo + prometheus + loki + alloy + grafana
 ├── prometheus.yml     # scrape devops-demo:8000
-├── promtail.yml       # docker socket 收集所有容器 log → Loki
+├── alloy.river        # docker socket 收集所有容器 log → Loki（取代已 EOL 的 promtail）
 └── grafana/
     └── provisioning/  # 自動掛 Prometheus / Loki 資料源
 ```

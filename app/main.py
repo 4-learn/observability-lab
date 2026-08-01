@@ -27,6 +27,9 @@ REQUEST_TIME = Histogram("http_request_duration_seconds", "request duration", ["
 
 @app.middleware("http")
 async def metrics(request, call_next):
+    # /metrics 是 Prometheus 自己刮的，計進 metric/log 只會製造噪音，直接放行
+    if request.url.path == "/metrics":
+        return await call_next(request)
     path = request.url.path
     with REQUEST_TIME.labels(request.method, path).time():
         response = await call_next(request)
