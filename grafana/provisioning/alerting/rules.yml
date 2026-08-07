@@ -63,3 +63,61 @@ groups:
               expression: A
               refId: C
               type: threshold
+
+      - uid: sqli-burst-discord
+        title: SQLInjectionBurstDiscord
+        condition: C
+        for: 10s
+        noDataState: NoData
+        execErrState: Error
+        labels:
+          severity: high
+        annotations:
+          summary: Repeated SQL errors from {{ $labels.client_ip }}
+          description: More than 3 SQL error events occurred within 1 minute
+        notification_settings:
+          receiver: DUSCORD
+          group_by:
+            - alertname
+            - client_ip
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 60
+              to: 0
+            datasourceUid: loki
+            model:
+              editorMode: code
+              expr: >-
+                sum by (client_ip) (
+                  count_over_time({service="sqli-vulnerable-app", event="sql_error"}[1m])
+                ) > 3
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              queryType: instant
+              range: false
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              refId: C
+              type: threshold
