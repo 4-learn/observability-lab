@@ -8,7 +8,7 @@ groups:
     rules:
       - uid: sqli-burst
         title: SQLInjectionBurst
-        condition: B
+        condition: C
         for: 0s
         noDataState: NoData
         execErrState: Error
@@ -30,22 +30,29 @@ groups:
             datasourceUid: loki
             model:
               editorMode: code
-              expr: sum by (client_ip) (count_over_time({service="sqli-vulnerable-app", event="sql_error"}[1m]))
-              queryType: range
+              expr: >-
+                sum by (client_ip) (
+                  count_over_time({service="sqli-vulnerable-app", event="sql_error"}[1m])
+                ) > 3
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              queryType: instant
+              range: false
               refId: A
-          - refId: B
+          - refId: C
             datasourceUid: __expr__
             model:
               conditions:
                 - evaluator:
                     params:
-                      - 3
+                      - 0
                     type: gt
                   operator:
                     type: and
                   query:
                     params:
-                      - A
+                      - C
                   reducer:
                     params: []
                     type: last
@@ -54,5 +61,5 @@ groups:
                 type: __expr__
                 uid: __expr__
               expression: A
-              refId: B
+              refId: C
               type: threshold
