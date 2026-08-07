@@ -1,0 +1,58 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: sqli-response
+    folder: SQLi Response Workshop
+    interval: 10s
+    rules:
+      - uid: sqli-burst
+        title: SQLInjectionBurst
+        condition: B
+        for: 0s
+        noDataState: NoData
+        execErrState: Error
+        labels:
+          severity: high
+        annotations:
+          summary: Repeated SQL errors from {{ $labels.client_ip }}
+          description: More than 3 SQL error events occurred within 1 minute
+        notification_settings:
+          receiver: sqli-webhook
+          group_by:
+            - alertname
+            - client_ip
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 60
+              to: 0
+            datasourceUid: loki
+            model:
+              editorMode: code
+              expr: sum by (client_ip) (count_over_time({service="sqli-vulnerable-app", event="sql_error"}[1m]))
+              queryType: range
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 3
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - A
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              refId: B
+              type: threshold

@@ -41,6 +41,45 @@ docker logs obs-devops-demo-otel   # 看自動埋點印出的 span
 docker compose --profile otel down
 ```
 
+## SQLi → Webhook 自動回應 Workshop（Ch5）
+
+這個 Workshop 使用獨立的 `sqli-response` profile，不會修改既有
+`devops-demo`。Receiver 與 SQLi App 共用隔離的 network namespace，直接在
+該 namespace 操作 `ipset`，不會操作主機 firewall：
+
+```bash
+docker compose --profile sqli-response up -d --build
+```
+
+| 服務 | 位址 |
+|------|------|
+| SQLi 練習 App | http://localhost:8022 |
+| Alert Receiver | http://localhost:18000 |
+| Grafana | http://localhost:3000 （admin / admin） |
+
+先送出測試請求，從 App response 或 log 找到 App 實際看到的來源 IP：
+
+```bash
+curl -i -G http://localhost:8022/search \
+  --data-urlencode "q=' OR '1'='1"
+docker compose logs sqli-vulnerable-app
+```
+
+在 1 分鐘內重複 4 次後，Grafana 的 `SQLInjectionBurst` rule 會把告警送到
+Webhook receiver。來源 IP 加入 `ipset` 後，App port 的後續 request 會 timeout；
+TTL 到期或執行 `unban` 後恢復。
+
+```bash
+curl http://localhost:18000/bans
+curl -X POST http://localhost:18000/unban/<CLIENT_IP> \
+  -H 'Authorization: Bearer workshop-secret'
+curl -X POST http://localhost:18000/reset \
+  -H 'Authorization: Bearer workshop-secret'
+```
+
+完整教材：
+[SQLi → Grafana Webhook → 自動封鎖與恢復](https://hackmd.io/@yillkid/SkpcaaMLGg)
+
 ## 結構
 
 ```
@@ -50,5 +89,34 @@ docker compose --profile otel down
 ├── prometheus.yml     # scrape devops-demo:8000
 ├── alloy.river        # docker socket 收集所有容器 log → Loki（取代已 EOL 的 promtail）
 └── grafana/
-    └── provisioning/  # 自動掛 Prometheus / Loki 資料源
+    └── provisioning/  # 資料源與 SQLi alert/contact point provisioning
+└── workshops/
+    └── sqli-response/ # 故意脆弱 App 與隔離 ipset alert receiver
 ```
+
+## 教師盲測：Incident Runner
+
+`scripts/incident_runner.py` 是綜合 Workshop 的事件產生器。學員自己執行 `--challenge`，但不先知道這次是哪一種情境；接著只透過 Grafana、Prometheus、Loki 調查結果。
+
+```bash
+# 先確定 lab 已啟動，再執行盲測（隨機情境）
+python3 scripts/incident_runner.py --challenge
+```
+
+可單獨測試的情境：
+
+```bash
+python3 scripts/incident_runner.py --scenario normal
+python3 scripts/incident_runner.py --scenario brute-force
+python3 scripts/incident_runner.py --scenario sqli
+python3 scripts/incident_runner.py --scenario scan
+```
+
+runner 只會對 `devops-demo` 發送 HTTP 流量，不會停止容器或修改主機。要測試服務中斷，教師另外執行：
+
+```bash
+docker compose stop devops-demo
+docker compose start devops-demo
+```
+
+事件完成後，學生應調查：正常流量、暴力破解、SQLi、路徑掃描，以及服務中斷各自是否被偵測與告警。

@@ -1,6 +1,6 @@
 // 從 promtail.yml 用官方工具轉出：
 //   docker run --rm grafana/alloy convert --source-format=promtail ...
-// 收集本 lab（observability-lab 專案）容器的 log → Loki，並保留 `container` label 供 LogQL 查詢。
+// 收集本 lab（observability-lab 專案）容器的 log → Loki，並保留 container/service label 供 LogQL 查詢。
 // filter 限定同一個 compose project，避免把 host 上其他專案的容器 log 也收進來。
 discovery.docker "docker" {
 	host             = "unix:///var/run/docker.sock"
@@ -25,14 +25,37 @@ discovery.relabel "docker" {
 		source_labels = ["__meta_docker_container_log_stream"]
 		target_label  = "stream"
 	}
+
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+		target_label  = "service"
+	}
 }
 
 loki.source.docker "docker" {
 	host             = "unix:///var/run/docker.sock"
 	targets          = discovery.docker.docker.targets
-	forward_to       = [loki.write.default.receiver]
+	forward_to       = [loki.process.docker.receiver]
 	relabel_rules    = discovery.relabel.docker.rules
 	refresh_interval = "5s"
+}
+
+loki.process "docker" {
+	stage.json {
+		expressions = {
+			event     = "event",
+			client_ip = "client_ip",
+		}
+	}
+
+	stage.labels {
+		values = {
+			event     = "",
+			client_ip = "",
+		}
+	}
+
+	forward_to = [loki.write.default.receiver]
 }
 
 loki.write "default" {

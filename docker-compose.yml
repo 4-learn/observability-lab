@@ -24,14 +24,39 @@ services:
     environment:
       APP_VERSION: v1.0
       OTEL_SERVICE_NAME: devops-demo
+      OTEL_EXPORTER_PROMETHEUS_HOST: 0.0.0.0
+      OTEL_EXPORTER_PROMETHEUS_PORT: "9464"
     command: >
       opentelemetry-instrument
       --traces_exporter console
-      --metrics_exporter console
+      --metrics_exporter prometheus
       --service_name devops-demo
       uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log
     ports:
       - "8021:8000"
+      - "9464:9464"
+
+  # Ch5 SQLi → Grafana Webhook → isolated ipset ban workshop
+  sqli-vulnerable-app:
+    build: ./workshops/sqli-response/vulnerable-app
+    container_name: obs-sqli-vulnerable-app
+    profiles: ["sqli-response"]
+    ports:
+      - "8022:8000"
+      - "18000:8001"
+
+  sqli-alert-receiver:
+    build: ./workshops/sqli-response/alert-receiver
+    container_name: obs-sqli-alert-receiver
+    profiles: ["sqli-response"]
+    network_mode: service:sqli-vulnerable-app
+    cap_add:
+      - NET_ADMIN
+    environment:
+      WEBHOOK_SECRET: workshop-secret
+      BAN_TTL: "60"
+    depends_on:
+      - sqli-vulnerable-app
 
   prometheus:
     image: prom/prometheus:v2.53.0
@@ -65,3 +90,21 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: admin
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning
+
+  # Ch9 MinIO（物件儲存誤配置 workshop）
+  minio:
+    image: minio/minio:latest
+    container_name: obs-minio
+    ports:
+      - "9003:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+      MINIO_BROWSER_REDIRECT_URL: https://minio.4impact.cc
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio-data:/data
+
+volumes:
+  minio-data:
